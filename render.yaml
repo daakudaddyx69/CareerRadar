@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: careerradar-mcp
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install --upgrade pip && pip install -e .
+    startCommand: python -m careerradar.mcp.server
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: CAREERRADAR_TRANSPORT
+        value: http
+      - key: CAREERRADAR_MCP_PATH
+        value: /mcp
+      - key: HOST
+        value: 0.0.0.0
+      - key: CAREERRADAR_DEFAULT_COUNTRY
+        value: in
+      - key: CAREERRADAR_TIMEZONE
+        value: Asia/Kolkata
+      - key: CAREERRADAR_LOG_LEVEL
+        value: INFO
+      # Set these securely inside the Render dashboard (never commit secrets).
+      - key: RAPIDAPI_KEY
+        sync: false
+      - key: HUNTER_API_KEY
+        sync: false

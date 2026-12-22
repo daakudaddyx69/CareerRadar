@@ -6,11 +6,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, event, select
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine, create_engine, event, inspect, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from careerradar.config import get_settings
-from careerradar.db.base import Base
+from careerradar.config import PROJECT_ROOT, get_settings
 from careerradar.db.models import JobSource, Skill, User, UserProfile, UserSkill
 from careerradar.services.skills_taxonomy import (
     DEFAULT_PREFERRED_ROLES,
@@ -70,10 +71,42 @@ def get_session_factory() -> sessionmaker[Session]:
     return _session_factory
 
 
+def make_alembic_config(db_url: str | None = None) -> Config:
+    ini_path = PROJECT_ROOT / "alembic.ini"
+    cfg = Config(str(ini_path))
+    cfg.set_main_option("script_location", str(PROJECT_ROOT / "alembic"))
+    target_url = db_url or get_settings().db_url
+    cfg.set_main_option("sqlalchemy.url", target_url.replace("%", "%%"))
+    return cfg
+
+
+def run_migrations(db_url: str | None = None, revision: str = "head") -> None:
+    """Apply versioned Alembic migrations up to `revision` (default: head)."""
+    cfg = make_alembic_config(db_url)
+    command.upgrade(cfg, revision)
+
+
 def init_db(engine: Engine | None = None) -> None:
-    """Create tables and seed default local user + job sources idempotently."""
+    """Run Alembic migrations (for file/Postgres DBs) and seed default rows idempotently.
+
+    Refuses to silently replace migrations with create_all() for persistent DBs.
+    """
     target_engine = engine or get_engine()
-    Base.metadata.create_all(bind=target_engine)
+    url_str = str(target_engine.url.render_as_string(hide_password=False))
+
+    if ":memory:" in url_str:
+        raise ValueError(
+            "In-memory SQLite cannot share state with Alembic subprocesses; use a tmp_path file DB."
+        )
+
+    existing_tables = set(inspect(target_engine).get_table_names())
+    if existing_tables and "alembic_version" not in existing_tables:
+        raise RuntimeError(
+            "Existing pre-Alembic database detected without 'alembic_version'. "
+            "Verify schema against revision 0001 and stamp explicitly (`alembic stamp 0001`) before upgrading."
+        )
+
+    run_migrations(url_str, "head")
 
     factory = sessionmaker(bind=target_engine, expire_on_commit=False, future=True)
     with factory() as session:

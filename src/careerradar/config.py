@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     )
 
     target_companies_path: Path = PROJECT_ROOT / "config" / "target_companies.json"
+    resumes_dir: Path = PROJECT_ROOT / "data" / "resumes"
+    max_resume_bytes: int = 5 * 1024 * 1024  # 5 MB default upload limit
 
     def model_post_init(self, __context: object) -> None:
         # Resolve relative sqlite:///data/... paths against PROJECT_ROOT.
