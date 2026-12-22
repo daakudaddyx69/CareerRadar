@@ -1,0 +1,11 @@
+{
+  "_comment": "Public ATS job boards (no API key required). Add or remove company slugs freely.",
+  "greenhouse": [
+    { "name": "Stripe", "token": "stripe" },
+    { "name": "Databricks", "token": "databricks" },
+    { "name": "Cloudflare", "token": "cloudflare" }
+  ],
+  "lever": [
+    { "name": "Atlassian (sample check)", "token": "atlassian" }
+  ]
+}
