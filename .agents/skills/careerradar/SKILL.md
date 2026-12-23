@@ -13,16 +13,17 @@ Keep **data, APIs, and persistence** in the MCP server, and handle **workflow or
 
 ## Storage & Quota-Lean Rules (Render Free Tier + JSearch 200 req/month)
 1. **Local DB first (`0` API calls):** Always call `filter_saved_jobs` or `match_saved_jobs` before calling `search_jobs`, so repeated browsing does not re-fetch or bloat SQLite.
-2. **Free unlimited connectors before JSearch:** Prefer `remotive`, `arbeitnow`, `greenhouse`, and `lever` for routine discovery. Only include `jsearch` (RapidAPI, 200 requests/month) when LinkedIn/Indeed/Glassdoor or specific local roles are needed.
-3. **Strict JSearch pagination & filters:** When calling `jsearch`, keep `num_pages=1` and use `date_posted` (`today`, `3days`, or `week`) plus `country` (default `in`) to avoid burning monthly quota. Only call `get_job_details` on shortlisted roles.
-4. **Avoid redundant resume uploads:** Always call `list_resumes` first. Only call `upload_resume` for a genuinely new file or version, and soft-delete obsolete drafts with `delete_resume`.
-5. **Quick one-off lookups:** When the user only wants a fast lookup + CSV export without saving to CareerRadar's DB, use `job-search` (`search_jobs`, `find_company_emails`, `export_jobs_to_csv`).
+2. **Unlimited-first default (bypass JSearch by default):** When calling `search_jobs`, default to `sources=["remotive", "arbeitnow", "greenhouse", "lever"]`. These 4 connectors are free and unlimited.
+3. **JSearch budget guard (200/month ≈ 5–6/day):** Only include `jsearch` when the user explicitly asks for LinkedIn/Indeed/Glassdoor or when unlimited connectors return too few matches. Always keep `num_pages=1`, use `date_posted` (`today`, `3days`, or `week`) plus `country` (default `in`), and only call `get_job_details` on shortlisted roles.
+4. **Scaling to 100+ companies/day:** High-volume daily browsing should rely on `target_companies.json` (`greenhouse` + `lever` boards) + `remotive` + `arbeitnow` + local DB cache (`filter_saved_jobs`), not JSearch.
+5. **Avoid redundant resume uploads:** Always call `list_resumes` first. Only call `upload_resume` for a genuinely new file or version, and soft-delete obsolete drafts with `delete_resume`.
+6. **Quick one-off lookups:** When the user only wants a fast lookup + CSV export without saving to CareerRadar's DB, use `job-search` (`search_jobs`, `find_company_emails`, `export_jobs_to_csv`).
 
 ## Standard Job-Hunting Workflow
 
 ### 1. Discovery
 - Use `list_job_sources` to confirm available connectors (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`, `JSearch v5`).
-- Run `search_jobs` with focused queries, `num_pages=1`, and free sources first.
+- Run `search_jobs` with focused queries, `num_pages=1`, and unlimited sources first.
 - Use `get_job_details` only for shortlisted roles, and `extract_public_contacts` to pull publicly listed emails/phones/URLs from descriptions (or `find_company_emails` via `job-search` for domain HR contacts).
 
 ### 2. Profile & Honest Matching
