@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,25 +38,27 @@ class LeverConnector(JobConnector):
 
     async def search(self, query: JobSearchQuery, client: httpx.AsyncClient) -> list[NormalizedJob]:
         sites = _load_sites(self._config_path)
-        results: list[NormalizedJob] = []
         now = datetime.now(timezone.utc)
+        sem = asyncio.Semaphore(8)
 
-        for site in sites:
+        async def _fetch_site(site: dict[str, str]) -> list[NormalizedJob]:
             token = site["token"]
             company_name = site.get("name") or token
             api_url = f"https://api.lever.co/v0/postings/{token}"
-            try:
-                resp = await client.get(api_url, params={"mode": "json", "limit": 100}, timeout=20.0)
-                if resp.status_code == 404:
-                    continue
-                resp.raise_for_status()
-            except httpx.HTTPError:
-                continue
+            async with sem:
+                try:
+                    resp = await client.get(api_url, params={"mode": "json", "limit": 100}, timeout=20.0)
+                    if resp.status_code == 404:
+                        return []
+                    resp.raise_for_status()
+                except httpx.HTTPError:
+                    return []
 
             postings = resp.json()
             if not isinstance(postings, list):
-                continue
+                return []
 
+            matched: list[NormalizedJob] = []
             for item in postings:
                 title = str(item.get("text") or "").strip()
                 url = str(item.get("hostedUrl") or "").strip()
@@ -87,7 +90,7 @@ class LeverConnector(JobConnector):
                     else None
                 )
 
-                results.append(
+                matched.append(
                     NormalizedJob(
                         source_slug=self.slug,
                         external_job_id=f"{token}:{item.get('id')}",
@@ -105,6 +108,14 @@ class LeverConnector(JobConnector):
                         raw_payload={"site_token": token, "id": item.get("id")},
                     )
                 )
-                if len(results) >= query.limit_per_source:
-                    return results
+                if len(matched) >= query.limit_per_source:
+                    break
+            return matched
+
+        batches = await asyncio.gather(*[_fetch_site(s) for s in sites])
+        results: list[NormalizedJob] = []
+        for batch in batches:
+            results.extend(batch)
+            if len(results) >= query.limit_per_source:
+                return results[: query.limit_per_source]
         return results

@@ -3,9 +3,34 @@
   "greenhouse": [
     { "name": "Stripe", "token": "stripe" },
     { "name": "Databricks", "token": "databricks" },
-    { "name": "Cloudflare", "token": "cloudflare" }
+    { "name": "Cloudflare", "token": "cloudflare" },
+    { "name": "Anthropic", "token": "anthropic" },
+    { "name": "Figma", "token": "figma" },
+    { "name": "Vercel", "token": "vercel" },
+    { "name": "MongoDB", "token": "mongodb" },
+    { "name": "Datadog", "token": "datadog" },
+    { "name": "GitLab", "token": "gitlab" },
+    { "name": "Elastic", "token": "elastic" },
+    { "name": "Grafana Labs", "token": "grafanalabs" },
+    { "name": "Canonical", "token": "canonical" },
+    { "name": "Scale AI", "token": "scaleai" },
+    { "name": "Coinbase", "token": "coinbase" },
+    { "name": "Airbnb", "token": "airbnb" },
+    { "name": "Reddit", "token": "reddit" },
+    { "name": "Discord", "token": "discord" },
+    { "name": "Dropbox", "token": "dropbox" },
+    { "name": "Twilio", "token": "twilio" },
+    { "name": "Airtable", "token": "airtable" },
+    { "name": "Brex", "token": "brex" },
+    { "name": "Robinhood", "token": "robinhood" },
+    { "name": "Instacart", "token": "instacart" },
+    { "name": "Groww", "token": "groww" }
   ],
   "lever": [
-    { "name": "Atlassian (sample check)", "token": "atlassian" }
+    { "name": "Atlassian", "token": "atlassian" },
+    { "name": "CRED", "token": "cred" },
+    { "name": "Zeta", "token": "zeta" },
+    { "name": "Hevo Data", "token": "hevodata" },
+    { "name": "Palantir", "token": "palantir" }
   ]
 }

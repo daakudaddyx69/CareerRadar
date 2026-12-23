@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,21 +38,23 @@ class GreenhouseConnector(JobConnector):
 
     async def search(self, query: JobSearchQuery, client: httpx.AsyncClient) -> list[NormalizedJob]:
         boards = _load_boards(self._config_path)
-        results: list[NormalizedJob] = []
         now = datetime.now(timezone.utc)
+        sem = asyncio.Semaphore(8)
 
-        for board in boards:
+        async def _fetch_board(board: dict[str, str]) -> list[NormalizedJob]:
             token = board["token"]
             company_name = board.get("name") or token
             api_url = f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs"
-            try:
-                resp = await client.get(api_url, params={"content": "true"}, timeout=20.0)
-                if resp.status_code == 404:
-                    continue
-                resp.raise_for_status()
-            except httpx.HTTPError:
-                continue
+            async with sem:
+                try:
+                    resp = await client.get(api_url, params={"content": "true"}, timeout=20.0)
+                    if resp.status_code == 404:
+                        return []
+                    resp.raise_for_status()
+                except httpx.HTTPError:
+                    return []
 
+            matched: list[NormalizedJob] = []
             for item in resp.json().get("jobs", []):
                 title = str(item.get("title") or "").strip()
                 url = str(item.get("absolute_url") or "").strip()
@@ -81,7 +84,7 @@ class GreenhouseConnector(JobConnector):
                     except ValueError:
                         updated_at = None
 
-                results.append(
+                matched.append(
                     NormalizedJob(
                         source_slug=self.slug,
                         external_job_id=f"{token}:{item.get('id')}",
@@ -98,6 +101,14 @@ class GreenhouseConnector(JobConnector):
                         raw_payload={"board_token": token, "id": item.get("id")},
                     )
                 )
-                if len(results) >= query.limit_per_source:
-                    return results
+                if len(matched) >= query.limit_per_source:
+                    break
+            return matched
+
+        batches = await asyncio.gather(*[_fetch_board(b) for b in boards])
+        results: list[NormalizedJob] = []
+        for batch in batches:
+            results.extend(batch)
+            if len(results) >= query.limit_per_source:
+                return results[: query.limit_per_source]
         return results
