@@ -30,15 +30,7 @@ def create_server() -> FastMCP:
     configure_logging(settings.log_level)
     init_db()
 
-    mcp = FastMCP(
-        name="CareerRadar",
-        instructions=(
-            "CareerRadar is a personal job discovery and career intelligence MCP server. "
-            "Always preserve source URLs and retrieval dates, distinguish verified from unverified "
-            "information, never fabricate proficiency levels or resume achievements, and never submit "
-            "applications or contact recruiters without explicit human approval."
-        ),
-    )
+    mcp = FastMCP(name="CareerRadar")
 
     discovery_service = DiscoveryService(settings=settings)
     matching_service = MatchingService()
