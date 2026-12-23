@@ -4,24 +4,26 @@ description: >-
   Workflow playbook for LinkedIn/multi-board job discovery, skill matching,
   resume tailoring, and application CRM using CareerRadar and job-search MCP tools.
   Use when searching jobs, analyzing resumes, tracking applications, or keeping
-  Render deployment storage lean.
+  Render deployment storage and RapidAPI quota lean.
 ---
 
 # CareerRadar & Job Search Workflow
 
 Keep **data, APIs, and persistence** in the MCP server, and handle **workflow orchestration, reasoning, and user guidance** here.
 
-## Storage-Lean Rules (for Render Free Tier)
-1. **Check local DB before searching:** Call `filter_saved_jobs` before `search_jobs` so you do not re-fetch or bloat SQLite with duplicate listings.
-2. **Avoid redundant resume uploads:** Always call `list_resumes` first. Only call `upload_resume` for a genuinely new file or version, and soft-delete obsolete drafts with `delete_resume`.
-3. **Prefer `job-search-mcp` for quick one-off exports:** When the user only wants a fast LinkedIn/JSearch lookup + CSV export without saving to CareerRadar's database, use `job-search` (`search_jobs` -> `export_jobs_to_csv`).
+## Storage & Quota-Lean Rules (Render Free Tier + JSearch 200 req/month)
+1. **Local DB first (`0` API calls):** Always call `filter_saved_jobs` or `match_saved_jobs` before calling `search_jobs`, so repeated browsing does not re-fetch or bloat SQLite.
+2. **Free unlimited connectors before JSearch:** Prefer `remotive`, `arbeitnow`, `greenhouse`, and `lever` for routine discovery. Only include `jsearch` (RapidAPI, 200 requests/month) when LinkedIn/Indeed/Glassdoor or specific local roles are needed.
+3. **Strict JSearch pagination & filters:** When calling `jsearch`, keep `num_pages=1` and use `date_posted` (`today`, `3days`, or `week`) plus `country` (default `in`) to avoid burning monthly quota. Only call `get_job_details` on shortlisted roles.
+4. **Avoid redundant resume uploads:** Always call `list_resumes` first. Only call `upload_resume` for a genuinely new file or version, and soft-delete obsolete drafts with `delete_resume`.
+5. **Quick one-off lookups:** When the user only wants a fast lookup + CSV export without saving to CareerRadar's DB, use `job-search` (`search_jobs`, `find_company_emails`, `export_jobs_to_csv`).
 
 ## Standard Job-Hunting Workflow
 
 ### 1. Discovery
-- Use `list_job_sources` to confirm available connectors (`JSearch v5` for LinkedIn/Indeed/Glassdoor, plus `Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`).
-- Run `search_jobs` with focused queries and reasonable page limits.
-- Use `get_job_details` only for shortlisted roles, and `extract_public_contacts` to pull publicly listed emails/phones/URLs from descriptions.
+- Use `list_job_sources` to confirm available connectors (`Remotive`, `Arbeitnow`, `Greenhouse`, `Lever`, `JSearch v5`).
+- Run `search_jobs` with focused queries, `num_pages=1`, and free sources first.
+- Use `get_job_details` only for shortlisted roles, and `extract_public_contacts` to pull publicly listed emails/phones/URLs from descriptions (or `find_company_emails` via `job-search` for domain HR contacts).
 
 ### 2. Profile & Honest Matching
 - Call `get_user_profile` first; update preferences with `update_user_profile`.
@@ -30,13 +32,13 @@ Keep **data, APIs, and persistence** in the MCP server, and handle **workflow or
 
 ### 3. Resume Intelligence
 - Check `list_resumes` / `get_resume_details` before uploading.
-- Use `correct_resume_extraction` if PDF/DOCX parsing missed fields.
+- Use `update_resume_metadata` to keep version labels/notes organized, and `correct_resume_extraction` if PDF/DOCX parsing missed fields.
 - Run `analyze_resume` for general feedback, `analyze_resume_for_job` for role-specific tailoring, and `compare_resume_versions` when iterating.
 - Keep `resume_content_fit_score` and `verified_match_score` distinct when reporting to the user.
 
 ### 4. Application CRM & Analytics
 - Prevent duplicates by checking `list_applications` before `create_application`.
-- Track progress with `update_application_status`, `add_application_event`, `manage_interview`, `manage_follow_up`, and `get_application_dashboard`.
+- Inspect full history with `get_application_details` and track progress via `update_application_status`, `add_application_event`, `manage_interview`, `manage_follow_up`, and `get_application_dashboard`.
 - Use `get_application_analytics`, `get_resume_analytics`, `get_skill_gap_analysis`, `get_role_readiness`, `get_market_career_progress`, and `get_career_recommendations` for insights—always state sample sizes and low-confidence caveats when data is small.
 
 ## Guardrails
